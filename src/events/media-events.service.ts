@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { MediaVisibility } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { Observable, Subject, filter, map } from 'rxjs';
 import { MediaCallerContext } from '../auth/auth.types';
 import { MediaFolderDto } from '../folders/folders.service';
+import { MediaStackBusService } from './media-stack-bus.service';
 import {
   InternalMediaEvent,
   MediaEventImpulse,
@@ -11,9 +12,26 @@ import {
   MediaStreamFilter,
 } from './media-events.types';
 
+const IMPULSE_TO_BUS_EVENT: Record<MediaImpulseType, string> = {
+  MEDIA_ADDED: 'created',
+  MEDIA_PROCESSING: 'processing',
+  MEDIA_READY: 'ready',
+  MEDIA_FAILED: 'failed',
+  MEDIA_UPDATED: 'updated',
+  MEDIA_ACCESS_CHANGED: 'access_changed',
+  MEDIA_FAVORITED: 'favorited',
+  MEDIA_VIEWED: 'viewed',
+  MEDIA_DELETED: 'deleted',
+  FOLDER_CREATED: 'created',
+  FOLDER_DELETED: 'deleted',
+};
+
 @Injectable()
 export class MediaEventsService {
+  private readonly logger = new Logger(MediaEventsService.name);
   private readonly stream$ = new Subject<InternalMediaEvent>();
+
+  constructor(@Optional() private readonly stackBus?: MediaStackBusService) {}
 
   emitAssetEvent(
     type: MediaImpulseType,
@@ -46,6 +64,42 @@ export class MediaEventsService {
     };
 
     this.stream$.next(event);
+
+    if (this.stackBus) {
+      const busEvent = IMPULSE_TO_BUS_EVENT[type] || type.toLowerCase();
+      const dedupKey =
+        type === 'MEDIA_ADDED' || type === 'MEDIA_READY' || type === 'MEDIA_DELETED' || type === 'MEDIA_FAILED'
+          ? `media:${busEvent}:${rawAsset.id}`
+          : undefined;
+      void this.stackBus
+        .publish({
+          domain: 'media',
+          event: busEvent,
+          dedupKey,
+          tags: [
+            'media-hub',
+            'media',
+            busEvent,
+            ...(rawAsset.kind ? [String(rawAsset.kind).toLowerCase()] : []),
+            ...(rawAsset.sourceApp ? [String(rawAsset.sourceApp).toLowerCase()] : []),
+          ],
+          payload: {
+            assetId: rawAsset.id,
+            kind: rawAsset.kind,
+            folderPath: rawAsset.folderPath,
+            visibility: rawAsset.visibility,
+            processingStatus: rawAsset.processingStatus,
+            url: formattedAsset?.url,
+            thumbnailUrl: formattedAsset?.thumbnailUrl,
+            filename: rawAsset.filename ?? formattedAsset?.filename,
+            sourceApp: rawAsset.sourceApp,
+            ...(extraPayload ?? {}),
+          },
+        })
+        .catch((err) => {
+          this.logger.debug(`Media StackBus publish skipped: ${err?.message || err}`);
+        });
+    }
   }
 
   emitFolderEvent(type: 'FOLDER_CREATED' | 'FOLDER_DELETED', folder: MediaFolderDto): void {
@@ -58,6 +112,23 @@ export class MediaEventsService {
       visibility: folder.defaultVisibility,
       folder,
     });
+
+    if (this.stackBus) {
+      const busEvent = IMPULSE_TO_BUS_EVENT[type];
+      void this.stackBus
+        .publish({
+          domain: 'folder',
+          event: busEvent,
+          dedupKey: `folder:${busEvent}:${folder.id}`,
+          tags: ['media-hub', 'folder', busEvent],
+          payload: {
+            folderId: folder.id,
+            folderPath: folder.path,
+            visibility: folder.defaultVisibility,
+          },
+        })
+        .catch(() => {});
+    }
   }
 
   private canCallerObserve(caller: MediaCallerContext, event: InternalMediaEvent): boolean {
