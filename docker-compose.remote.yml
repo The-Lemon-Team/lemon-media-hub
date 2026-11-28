@@ -43,9 +43,12 @@ services:
       FFMPEG_PATH: /usr/bin/ffmpeg
       FFPROBE_PATH: /usr/bin/ffprobe
       LEMON_AI_SERVICE_URL: ${REMOTE_AI_SERVICE_URL:-http://192.168.1.100:3006}
+      NATS_URL: ${NATS_URL:-nats://host.docker.internal:4222}
+      LEMON_BUS_DRIVER: ${LEMON_BUS_DRIVER:-auto}
       HTTP_PROXY: ${REMOTE_HTTP_PROXY:-}
       HTTPS_PROXY: ${REMOTE_HTTPS_PROXY:-}
-      NO_PROXY: "localhost,127.0.0.1,postgres,192.168.1.100"
+      NO_PROXY: "localhost,127.0.0.1,postgres,nats,host.docker.internal,192.168.1.100,100.72.50.18"
+      no_proxy: "localhost,127.0.0.1,postgres,nats,host.docker.internal,192.168.1.100,100.72.50.18"
     ports:
       - "${PORT:-3005}:3005"
     volumes:
