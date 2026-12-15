@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { MediaVisibility, VariantType } from '@prisma/client';
+import { MediaKind, MediaVisibility, VariantType } from '@prisma/client';
 import { Request, Response } from 'express';
 import * as fs from 'fs';
 import * as fsPromises from 'fs/promises';
@@ -45,11 +45,12 @@ export class MediaDeliveryController {
     @Query('exp') exp: string | undefined,
     @Query('sig') sig: string | undefined,
     @Query('client') clientSlug: string | undefined,
+    @Query('download') download: string | undefined,
     @Headers('range') rangeHeader: string | undefined,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    return this.serveVariant(id, 'auto', exp, sig, clientSlug, rangeHeader, req, res);
+    return this.serveVariant(id, 'auto', exp, sig, clientSlug, download, rangeHeader, req, res);
   }
 
   @Get(':id/file/:variant')
@@ -64,6 +65,7 @@ export class MediaDeliveryController {
     @Query('exp') exp: string | undefined,
     @Query('sig') sig: string | undefined,
     @Query('client') clientSlug: string | undefined,
+    @Query('download') download: string | undefined,
     @Headers('range') rangeHeader: string | undefined,
     @Req() req: Request,
     @Res() res: Response,
@@ -117,9 +119,33 @@ export class MediaDeliveryController {
         ? 'public, max-age=31536000, immutable'
         : 'private, max-age=300';
 
+    const forceDownload = download === '1' || download === 'true';
+    const mimeLower = (resolved.mimeType || '').toLowerCase();
+    const unsafeInline =
+      mimeLower.includes('text/html') ||
+      mimeLower.includes('application/xhtml') ||
+      asset.kind === MediaKind.ARCHIVE ||
+      asset.kind === MediaKind.BINARY;
+
+    const rawFilename = asset.originalFilename || asset.filename || `${asset.id}.bin`;
+    const asciiFilename = rawFilename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+    const encodedFilename = encodeURIComponent(rawFilename);
+    const disposition = forceDownload || unsafeInline ? 'attachment' : 'inline';
+
     res.setHeader('Content-Type', resolved.mimeType);
     res.setHeader('Cache-Control', cacheControl);
     res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Disposition',
+      `${disposition}; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
+    );
+    if (mimeLower.includes('svg') || mimeLower.includes('html')) {
+      res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'");
+    }
+    if (asset.checksumSha256 && normalizedVariant === 'original') {
+      res.setHeader('ETag', `"${asset.checksumSha256}"`);
+    }
 
     // Optional Nginx offloaded static serving
     if (this.nginxAccelPrefix) {

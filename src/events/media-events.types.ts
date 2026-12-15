@@ -12,6 +12,7 @@ export type MediaImpulseType =
   | 'MEDIA_VIEWED'
   | 'MEDIA_DELETED'
   | 'FOLDER_CREATED'
+  | 'FOLDER_UPDATED'
   | 'FOLDER_DELETED';
 
 export interface MediaEventImpulse {

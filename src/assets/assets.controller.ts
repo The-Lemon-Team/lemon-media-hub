@@ -7,11 +7,14 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -23,10 +26,15 @@ import { MediaVisibility } from '@prisma/client';
 import { MediaCaller, RequireAdmin, RequireScope } from '../auth/auth.decorators';
 import { MediaCallerContext } from '../auth/auth.types';
 import {
+  BulkDeleteAssetsDto,
+  BulkMoveAssetsDto,
   CreateSignedUrlDto,
+  CreateTextAssetDto,
+  DownloadZipDto,
   QueryAssetsDto,
   UpdateAssetAccessDto,
   UpdateAssetMetadataDto,
+  UpdateTextAssetDto,
 } from './assets.dto';
 import { AssetsService } from './assets.service';
 
@@ -44,6 +52,55 @@ export class AssetsController {
     @Query() query: QueryAssetsDto,
   ) {
     return this.assetsService.queryAssets(caller, query);
+  }
+
+  @Get('storage/stats')
+  @RequireAdmin()
+  @ApiOperation({ summary: 'Get disk and database storage usage statistics (Admin only)' })
+  async getStorageStats() {
+    return this.assetsService.getStorageStats();
+  }
+
+  @Post('text')
+  @RequireScope('media:write')
+  @ApiOperation({ summary: 'Create a new text / Markdown / code file directly in storage' })
+  async createTextAsset(
+    @MediaCaller() caller: MediaCallerContext,
+    @Body() dto: CreateTextAssetDto,
+  ) {
+    return this.assetsService.createTextAsset(caller, dto);
+  }
+
+  @Post('bulk-move')
+  @RequireAdmin()
+  @ApiOperation({ summary: 'Move multiple assets to a target folder (Admin only)' })
+  async bulkMove(@Body() dto: BulkMoveAssetsDto) {
+    return this.assetsService.bulkMoveAssets(dto);
+  }
+
+  @Post('bulk-delete')
+  @RequireAdmin()
+  @ApiOperation({ summary: 'Delete multiple assets from disk and DB (Admin only)' })
+  async bulkDelete(@Body() dto: BulkDeleteAssetsDto) {
+    return this.assetsService.bulkDeleteAssets(dto);
+  }
+
+  @Post('download-zip')
+  @RequireScope('media:read')
+  @ApiOperation({ summary: 'Bundle selected accessible files into a ZIP download' })
+  async downloadZip(
+    @MediaCaller() caller: MediaCallerContext,
+    @Body() dto: DownloadZipDto,
+    @Res() res: Response,
+  ) {
+    const zip = await this.assetsService.buildZipForAssets(caller, dto);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${zip.filename}"; filename*=UTF-8''${encodeURIComponent(zip.filename)}`,
+    );
+    res.setHeader('Content-Length', String(zip.buffer.length));
+    res.send(zip.buffer);
   }
 
   @Get(':id')
@@ -191,6 +248,48 @@ export class AssetsController {
   async incrementUsage(@MediaCaller() caller: MediaCallerContext, @Param('id') id: string) {
     await this.assetsService.incrementUsage(caller, id);
     return { success: true };
+  }
+
+  @Get(':id/text')
+  @RequireScope('media:read')
+  @ApiOperation({ summary: 'Read text/code/markdown asset content for inline viewer/editor' })
+  async getTextContent(@MediaCaller() caller: MediaCallerContext, @Param('id') id: string) {
+    return this.assetsService.getTextContent(caller, id);
+  }
+
+  @Put(':id/text')
+  @RequireAdmin()
+  @ApiOperation({ summary: 'Update text/code/markdown asset content in place (Admin only)' })
+  async updateTextContent(@Param('id') id: string, @Body() dto: UpdateTextAssetDto) {
+    return this.assetsService.updateTextContent(id, dto);
+  }
+
+  @Get(':id/archive-entries')
+  @RequireScope('media:read')
+  @ApiOperation({ summary: 'Inspect archive contents (ZIP / TAR / TAR.GZ) without downloading' })
+  async getArchiveEntries(@MediaCaller() caller: MediaCallerContext, @Param('id') id: string) {
+    return this.assetsService.getArchiveEntries(caller, id);
+  }
+
+  @Get(':id/archive-entry')
+  @RequireScope('media:read')
+  @ApiOperation({ summary: 'Extract and download a single file from a ZIP archive asset' })
+  async extractArchiveEntry(
+    @MediaCaller() caller: MediaCallerContext,
+    @Param('id') id: string,
+    @Query('path') entryPath: string,
+    @Res() res: Response,
+  ) {
+    const file = await this.assetsService.extractArchiveEntry(caller, id, entryPath);
+    const asciiName = file.filename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Length', String(file.buffer.length));
+    res.send(file.buffer);
   }
 
   @Delete(':id')

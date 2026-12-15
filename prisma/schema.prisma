@@ -12,6 +12,9 @@ enum MediaKind {
   VIDEO
   AUDIO
   DOCUMENT
+  TEXT
+  ARCHIVE
+  BINARY
 }
 
 enum MediaVisibility {
@@ -45,6 +48,9 @@ enum ProcessingJobType {
   IMAGE_OPTIMIZE
   VIDEO_TRANSCODE
   AUDIO_PROCESS
+  ARCHIVE_INSPECT
+  DOCUMENT_PREVIEW
+  TEXT_INDEX
 }
 
 enum ProcessingJobStatus {
@@ -92,7 +98,10 @@ model MediaAsset {
   filename         String
   originalFilename String
   mimeType         String
-  sizeBytes        Int
+  sizeBytes        BigInt
+  checksumSha256   String?
+  metadata         Json?
+  searchText       String?
   width            Int?
   height           Int?
   aspectRatio      String           @default("16:9")
@@ -137,6 +146,7 @@ model MediaAsset {
   @@index([sourceAssetId])
   @@index([isFavorite])
   @@index([createdAt])
+  @@index([checksumSha256])
 }
 
 model MediaVariant {
@@ -146,7 +156,7 @@ model MediaVariant {
   variantType VariantType
   storageKey  String
   mimeType    String
-  sizeBytes   Int
+  sizeBytes   BigInt
   width       Int?
   height      Int?
   durationMs  Int?
@@ -154,6 +164,19 @@ model MediaVariant {
 
   @@unique([assetId, variantType])
   @@index([assetId])
+}
+
+model DeviceToken {
+  id          String    @id @default(uuid())
+  name        String
+  platform    String    @default("mobile")
+  tokenHash   String    @unique
+  tokenPrefix String
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model AssetAccessGrant {

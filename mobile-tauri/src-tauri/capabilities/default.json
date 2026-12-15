@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for Lemon Hub mobile main window",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

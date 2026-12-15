@@ -1,4 +1,4 @@
-export type MediaKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT';
+export type MediaKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT' | 'TEXT' | 'ARCHIVE' | 'BINARY';
 export type MediaVisibility = 'PRIVATE' | 'SCOPED' | 'PUBLIC';
 export type ProcessingStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
 
@@ -40,11 +40,14 @@ export interface MediaAsset {
   title?: string | null;
   description?: string | null;
   url: string;
-  thumbnailUrl: string;
+  downloadUrl?: string;
+  thumbnailUrl: string | null;
   filename: string;
   originalFilename?: string;
   folderId?: string | null;
   folderPath: string;
+  checksumSha256?: string | null;
+  metadata?: Record<string, any> | null;
   prompt?: string | null;
   userPrompt?: string | null;
   style?: string | null;
@@ -121,7 +124,40 @@ export interface CreateFolderDto {
 
 export interface HubHealthStatus {
   status: string;
+  version?: string;
+  instanceId?: string;
   database: string;
   queueReady: boolean;
   ffmpegAvailable: boolean;
+  endpoints?: {
+    lan: string | null;
+    tailscale: string | null;
+  };
+}
+
+export interface PairedDevice {
+  id: string;
+  name: string;
+  platform: string;
+  tokenPrefix: string;
+  isActive: boolean;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface PairCodeResponse {
+  code: string;
+  instanceId: string;
+  expiresAt: string;
+  endpoints: Array<{ name: string; url: string; lan: boolean }>;
+  qrPayload: string;
+}
+
+export interface ArchiveEntry {
+  path: string;
+  size: number;
+  compressedSize: number;
+  isDirectory: boolean;
+  encrypted: boolean;
 }

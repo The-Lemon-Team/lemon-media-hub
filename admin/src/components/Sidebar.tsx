@@ -11,6 +11,7 @@ import {
   Upload,
   KeyRound,
   LogOut,
+  Smartphone,
 } from 'lucide-react';
 import { HubHealthStatus, MediaFolder } from '../types';
 
@@ -24,6 +25,7 @@ interface SidebarProps {
   onOpenGenerateModal: () => void;
   onOpenCreateFolderModal: () => void;
   onOpenClientsModal: () => void;
+  onOpenMobileModal: () => void;
   onLogout: () => void;
   totalAssetsCount: number;
   aiStatus: { configured: boolean; textModels: string[]; imageModels: string[] } | null;
@@ -40,6 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenGenerateModal,
   onOpenCreateFolderModal,
   onOpenClientsModal,
+  onOpenMobileModal,
   onLogout,
   totalAssetsCount,
   aiStatus,
@@ -147,6 +150,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <KeyRound className="w-4 h-4 text-sky-400" />
           <span>Приложения и ключи</span>
+        </button>
+
+        <button
+          onClick={onOpenMobileModal}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors"
+        >
+          <Smartphone className="w-4 h-4 text-amber-400" />
+          <span>Мобильный доступ</span>
         </button>
       </div>
 

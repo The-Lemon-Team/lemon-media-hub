@@ -5,7 +5,9 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
@@ -67,6 +69,14 @@ export class QueryAssetsDto {
   @IsInt()
   @Min(0)
   offset?: number;
+
+  @IsOptional()
+  @IsIn(['createdAt', 'updatedAt', 'sizeBytes', 'filename'])
+  sortBy?: 'createdAt' | 'updatedAt' | 'sizeBytes' | 'filename';
+
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDir?: 'asc' | 'desc';
 }
 
 export class UpdateAssetMetadataDto {
@@ -125,4 +135,69 @@ export class CreateSignedUrlDto {
   @Min(30)
   @Max(604800)
   ttlSeconds?: number;
+}
+
+export class CreateTextAssetDto {
+  @IsString()
+  @IsNotEmpty()
+  filename!: string;
+
+  @IsString()
+  content!: string;
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  folderPath?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
+
+  @IsOptional()
+  @IsEnum(MediaVisibility)
+  visibility?: MediaVisibility;
+}
+
+export class UpdateTextAssetDto {
+  @IsString()
+  content!: string;
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+}
+
+export class BulkMoveAssetsDto {
+  @IsArray()
+  @IsString({ each: true })
+  assetIds!: string[];
+
+  @IsString()
+  @IsNotEmpty()
+  folderPath!: string;
+}
+
+export class BulkDeleteAssetsDto {
+  @IsArray()
+  @IsString({ each: true })
+  assetIds!: string[];
+}
+
+export class DownloadZipDto {
+  @IsArray()
+  @IsString({ each: true })
+  assetIds!: string[];
+
+  @IsOptional()
+  @IsString()
+  archiveName?: string;
 }

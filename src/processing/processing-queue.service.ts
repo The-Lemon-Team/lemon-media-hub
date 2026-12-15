@@ -128,7 +128,7 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
         update: {
           storageKey: v.storageKey,
           mimeType: v.mimeType,
-          sizeBytes: v.sizeBytes,
+          sizeBytes: BigInt(v.sizeBytes),
           width: v.width,
           height: v.height,
           durationMs,
@@ -138,7 +138,7 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
           variantType: v.variantType,
           storageKey: v.storageKey,
           mimeType: v.mimeType,
-          sizeBytes: v.sizeBytes,
+          sizeBytes: BigInt(v.sizeBytes),
           width: v.width,
           height: v.height,
           durationMs,

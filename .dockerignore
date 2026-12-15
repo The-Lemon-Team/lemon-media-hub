@@ -1,5 +1,8 @@
 node_modules
 admin/node_modules
+mobile-web/node_modules
+mobile-web/dist-tauri
+mobile-tauri
 dist
 dist-seed
 uploads

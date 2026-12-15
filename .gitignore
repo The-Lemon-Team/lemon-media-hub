@@ -1,6 +1,12 @@
 # Compiled output
 /dist
 /build
+mobile-web/dist-tauri/
+mobile-tauri/src-tauri/target/
+mobile-tauri/src-tauri/gen/android/
+*.apk
+*.aab
+*.so
 
 # Dependencies
 /node_modules

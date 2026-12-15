@@ -105,6 +105,41 @@ export class FoldersService {
     return dtoResult;
   }
 
+  async updateFolder(
+    id: string,
+    dto: {
+      name?: string;
+      parentId?: string | null;
+      icon?: string;
+      color?: string;
+      defaultVisibility?: MediaVisibility;
+    },
+  ): Promise<MediaFolderDto> {
+    const existing = await this.prisma.mediaFolder.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Folder '${id}' not found`);
+    }
+    if (dto.parentId === id) {
+      throw new BadRequestException('Folder cannot be its own parent');
+    }
+
+    const updated = await this.prisma.mediaFolder.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.parentId !== undefined ? { parentId: dto.parentId || null } : {}),
+        ...(dto.icon !== undefined ? { icon: dto.icon } : {}),
+        ...(dto.color !== undefined ? { color: dto.color } : {}),
+        ...(dto.defaultVisibility !== undefined ? { defaultVisibility: dto.defaultVisibility } : {}),
+      },
+      include: { _count: { select: { assets: true } } },
+    });
+
+    const dtoResult = this.toDto(updated);
+    this.mediaEvents.emitFolderEvent('FOLDER_UPDATED', dtoResult);
+    return dtoResult;
+  }
+
   async deleteFolder(id: string): Promise<boolean> {
     const existing = await this.prisma.mediaFolder.findUnique({ where: { id } });
     if (!existing) {

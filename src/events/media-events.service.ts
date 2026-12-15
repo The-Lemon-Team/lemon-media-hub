@@ -23,6 +23,7 @@ const IMPULSE_TO_BUS_EVENT: Record<MediaImpulseType, string> = {
   MEDIA_VIEWED: 'viewed',
   MEDIA_DELETED: 'deleted',
   FOLDER_CREATED: 'created',
+  FOLDER_UPDATED: 'updated',
   FOLDER_DELETED: 'deleted',
 };
 
@@ -102,7 +103,7 @@ export class MediaEventsService {
     }
   }
 
-  emitFolderEvent(type: 'FOLDER_CREATED' | 'FOLDER_DELETED', folder: MediaFolderDto): void {
+  emitFolderEvent(type: 'FOLDER_CREATED' | 'FOLDER_UPDATED' | 'FOLDER_DELETED', folder: MediaFolderDto): void {
     this.stream$.next({
       id: randomUUID(),
       type,
@@ -133,7 +134,7 @@ export class MediaEventsService {
 
   private canCallerObserve(caller: MediaCallerContext, event: InternalMediaEvent): boolean {
     if (caller.type === 'admin') return true;
-    if (event.type === 'FOLDER_CREATED' || event.type === 'FOLDER_DELETED') {
+    if (event.type === 'FOLDER_CREATED' || event.type === 'FOLDER_UPDATED' || event.type === 'FOLDER_DELETED') {
       return event.visibility === MediaVisibility.PUBLIC || event.type === 'FOLDER_CREATED';
     }
     const acl = event._access;
@@ -180,7 +181,7 @@ export class MediaEventsService {
         }
         if (
           filters.includeFolderEvents === false &&
-          (event.type === 'FOLDER_CREATED' || event.type === 'FOLDER_DELETED')
+          (event.type === 'FOLDER_CREATED' || event.type === 'FOLDER_UPDATED' || event.type === 'FOLDER_DELETED')
         ) {
           return false;
         }

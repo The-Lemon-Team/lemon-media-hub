@@ -41,12 +41,17 @@ const DEFAULT_CLIENTS = [
 ];
 
 const DEFAULT_FOLDERS = [
+  { name: 'Быстрые загрузки', path: 'inbox', icon: 'inbox', color: '#facc15' },
   { name: 'Обложки заметок', path: 'covers', icon: 'sparkles', color: '#f59e0b' },
   { name: 'События 2026', path: 'events-2026', icon: 'calendar', color: '#38bdf8' },
   { name: 'Темы и арты', path: 'themes', icon: 'palette', color: '#a855f7' },
   { name: 'Ремиксы и вариации', path: 'remixes', icon: 'layers', color: '#10b981' },
   { name: 'Видео и ролики', path: 'videos', icon: 'video', color: '#ef4444' },
   { name: 'Аудио и музыка', path: 'audio', icon: 'music', color: '#06b6d4' },
+  { name: 'Документы', path: 'documents', icon: 'file-text', color: '#3b82f6' },
+  { name: 'Тексты и заметки', path: 'notes', icon: 'file-code', color: '#22c55e' },
+  { name: 'Архивы', path: 'archives', icon: 'file-archive', color: '#f97316' },
+  { name: 'Файлы', path: 'files', icon: 'hard-drive', color: '#8b5cf6' },
   { name: 'Архив', path: 'archive', icon: 'archive', color: '#64748b' },
 ];
 

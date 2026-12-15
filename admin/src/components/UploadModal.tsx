@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Upload, Film, Music, Image as ImageIcon, AlertCircle, Globe, Lock, Users } from 'lucide-react';
+import { X, Upload, Film, Music, Image as ImageIcon, FileText, FileCode, FileArchive, File as FileIcon, AlertCircle, Globe, Lock, Users } from 'lucide-react';
 import { MediaAsset, MediaFolder, MediaVisibility, ServiceClient } from '../types';
 import { uploadMediaFile } from '../api';
 
@@ -83,9 +83,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <Upload className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm text-white">Загрузить медиа (Фото / Видео / Аудио)</h3>
+              <h3 className="font-semibold text-sm text-white">Загрузить файлы в хранилище</h3>
               <p className="text-[11px] text-slate-400">
-                Локальное хранение + авто-обработка (Sharp / FFmpeg) + уровни доступа
+                Фото, видео, аудио, тексты, PDF, архивы и любые файлы + уровни доступа
               </p>
             </div>
           </div>
@@ -109,7 +109,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             <input
               type="file"
               multiple
-              accept="image/*,video/*,audio/*"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -117,14 +116,18 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <ImageIcon className="w-5 h-5 text-amber-400" />
               <Film className="w-5 h-5 text-rose-400" />
               <Music className="w-5 h-5 text-cyan-400" />
+              <FileCode className="w-5 h-5 text-emerald-400" />
+              <FileText className="w-5 h-5 text-sky-400" />
+              <FileArchive className="w-5 h-5 text-orange-400" />
+              <FileIcon className="w-5 h-5 text-violet-400" />
             </div>
             <p className="text-xs font-medium text-slate-200">
               {files.length > 0
                 ? `Выбрано файлов: ${files.length} (${files.map((f) => f.name).join(', ')})`
-                : 'Нажмите, чтобы выбрать фото, видео или аудио'}
+                : 'Нажмите, чтобы выбрать любые файлы для загрузки'}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              WebP, PNG, JPG, MP4, WebM, MOV, MP3, WAV, OGG, M4A
+              Фото, видео, аудио, PDF, DOCX, TXT/MD/JSON/код, ZIP/TAR/7Z и любые другие файлы
             </p>
           </label>
 

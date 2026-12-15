@@ -3,23 +3,26 @@ FROM node:20-bookworm-slim AS base
 WORKDIR /app
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl ffmpeg ca-certificates \
+ && apt-get install -y --no-install-recommends openssl ffmpeg poppler-utils ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && npm install -g pnpm@10.34.4
 
-# ---- Stage 1: Build Admin UI, NestJS API & Prisma seed/migrate scripts ----
+# ---- Stage 1: Build Admin UI, Mobile Web PWA, NestJS API & Prisma seed/migrate scripts ----
 FROM base AS builder
 
 COPY package.json pnpm-lock.yaml ./
-COPY admin/package.json admin/pnpm-lock.yaml ./admin/
+COPY admin/package.json admin/pnpm-lock.yaml admin/pnpm-workspace.yaml ./admin/
+COPY mobile-web/package.json mobile-web/pnpm-workspace.yaml ./mobile-web/
 COPY prisma ./prisma
 
 RUN pnpm install --frozen-lockfile \
- && pnpm --dir admin install --frozen-lockfile
+ && pnpm --dir admin install --frozen-lockfile \
+ && pnpm --dir mobile-web install
 
 COPY tsconfig.json nest-cli.json ./
 COPY src ./src
 COPY admin ./admin
+COPY mobile-web ./mobile-web
 
 RUN pnpm run prisma:generate \
  && pnpm run build \

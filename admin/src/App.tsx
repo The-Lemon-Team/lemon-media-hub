@@ -8,6 +8,7 @@ import { CreateFolderModal } from './components/CreateFolderModal';
 import { LoginScreen } from './components/LoginScreen';
 import { UploadModal } from './components/UploadModal';
 import { ClientsModal } from './components/ClientsModal';
+import { MobileConnectModal } from './components/MobileConnectModal';
 import {
   HubHealthStatus,
   MediaAsset,
@@ -48,6 +49,7 @@ export const App: React.FC = () => {
   const [isGenerateOpen, setIsGenerateOpen] = useState<boolean>(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState<boolean>(false);
   const [isClientsOpen, setIsClientsOpen] = useState<boolean>(false);
+  const [isMobileModalOpen, setIsMobileModalOpen] = useState<boolean>(false);
   const [selectedAsset, setSelectedAsset] = useState<MediaAsset | null>(null);
   const [remixSourceAsset, setRemixSourceAsset] = useState<MediaAsset | null>(null);
 
@@ -202,6 +204,7 @@ export const App: React.FC = () => {
         onOpenGenerateModal={() => setIsGenerateOpen(true)}
         onOpenCreateFolderModal={() => setIsCreateFolderOpen(true)}
         onOpenClientsModal={() => setIsClientsOpen(true)}
+        onOpenMobileModal={() => setIsMobileModalOpen(true)}
         onLogout={handleLogout}
         totalAssetsCount={totalCount}
         aiStatus={aiStatus}
@@ -283,6 +286,13 @@ export const App: React.FC = () => {
           clients={clients}
           onClientsChanged={loadMetadata}
           onClose={() => setIsClientsOpen(false)}
+        />
+      )}
+
+      {isMobileModalOpen && (
+        <MobileConnectModal
+          health={health}
+          onClose={() => setIsMobileModalOpen(false)}
         />
       )}
     </div>

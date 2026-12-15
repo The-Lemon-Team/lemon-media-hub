@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -40,6 +41,28 @@ class CreateFolderDto {
   defaultVisibility?: MediaVisibility;
 }
 
+class UpdateFolderDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  parentId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  color?: string;
+
+  @IsOptional()
+  @IsString()
+  icon?: string;
+
+  @IsOptional()
+  @IsEnum(MediaVisibility)
+  defaultVisibility?: MediaVisibility;
+}
+
 @ApiTags('Folders')
 @ApiBearerAuth()
 @Controller('api/folders')
@@ -60,6 +83,16 @@ export class FoldersController {
   @ApiOperation({ summary: 'Create a new media folder (Admin only)' })
   async createFolder(@Body() dto: CreateFolderDto): Promise<MediaFolderDto> {
     return this.foldersService.createFolder(dto);
+  }
+
+  @Patch(':id')
+  @RequireAdmin()
+  @ApiOperation({ summary: 'Update folder metadata, color, parent, or default visibility (Admin only)' })
+  async updateFolder(
+    @Param('id') id: string,
+    @Body() dto: UpdateFolderDto,
+  ): Promise<MediaFolderDto> {
+    return this.foldersService.updateFolder(id, dto);
   }
 
   @Delete(':id')

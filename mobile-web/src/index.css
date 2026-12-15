@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.fab-above-nav {
+  bottom: calc(4.75rem + max(0.5rem, env(safe-area-inset-bottom)));
+}
+
+.toast-above-nav {
+  bottom: calc(5.25rem + max(0.5rem, env(safe-area-inset-bottom)));
+}
+
+.pb-list-safe {
+  padding-bottom: calc(9.5rem + max(0.5rem, env(safe-area-inset-bottom)));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

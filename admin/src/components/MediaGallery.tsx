@@ -30,6 +30,10 @@ const KIND_TABS: Array<{ id: MediaKind | 'ALL'; label: string }> = [
   { id: 'IMAGE', label: 'Фото' },
   { id: 'VIDEO', label: 'Видео' },
   { id: 'AUDIO', label: 'Аудио' },
+  { id: 'TEXT', label: 'Тексты' },
+  { id: 'DOCUMENT', label: 'Документы' },
+  { id: 'ARCHIVE', label: 'Архивы' },
+  { id: 'BINARY', label: 'Файлы' },
 ];
 
 export const MediaGallery: React.FC<MediaGalleryProps> = ({

@@ -7,6 +7,10 @@ import {
   Calendar,
   Film,
   Music,
+  FileText,
+  FileCode,
+  FileArchive,
+  File as FileIcon,
   Lock,
   Users,
   Globe,
@@ -81,7 +85,19 @@ export const MediaCard: React.FC<MediaCardProps> = ({
 
   const hasThumbImage =
     asset.kind === 'IMAGE' ||
-    (asset.kind === 'VIDEO' && Boolean(asset.variants?.some((v) => v.variantType === 'THUMB_360' || v.variantType === 'POSTER_JPG')));
+    ((asset.kind === 'VIDEO' || asset.kind === 'DOCUMENT') &&
+      Boolean(asset.variants?.some((v) => v.variantType === 'THUMB_360' || v.variantType === 'POSTER_JPG')));
+
+  const extLabel = asset.filename.includes('.')
+    ? asset.filename.split('.').pop()?.toUpperCase().slice(0, 6)
+    : asset.kind;
+
+  const formatBytes = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  };
 
   return (
     <div
@@ -112,6 +128,43 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               </div>
             )}
           </div>
+        ) : asset.kind === 'TEXT' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-emerald-950/30 to-slate-950 p-4">
+            <FileCode className="w-8 h-8 text-emerald-400 mb-1.5" />
+            <span className="text-[11px] font-mono uppercase text-emerald-300">
+              {asset.metadata?.language || extLabel}
+            </span>
+            {asset.metadata?.lineCount !== undefined && (
+              <span className="text-[10px] text-slate-400 mt-0.5">
+                {asset.metadata.lineCount} строк
+              </span>
+            )}
+          </div>
+        ) : asset.kind === 'ARCHIVE' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-orange-950/30 to-slate-950 p-4">
+            <FileArchive className="w-8 h-8 text-orange-400 mb-1.5" />
+            <span className="text-[11px] font-mono uppercase text-orange-300">{extLabel}</span>
+            {asset.metadata?.entryCount !== undefined && (
+              <span className="text-[10px] text-slate-400 mt-0.5">
+                {asset.metadata.entryCount} файлов
+              </span>
+            )}
+          </div>
+        ) : asset.kind === 'DOCUMENT' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-sky-950/30 to-slate-950 p-4">
+            <FileText className="w-8 h-8 text-sky-400 mb-1.5" />
+            <span className="text-[11px] font-mono uppercase text-sky-300">{extLabel}</span>
+            {asset.metadata?.pageCount && (
+              <span className="text-[10px] text-slate-400 mt-0.5">
+                {asset.metadata.pageCount} стр.
+              </span>
+            )}
+          </div>
+        ) : asset.kind === 'BINARY' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-violet-950/30 to-slate-950 p-4">
+            <FileIcon className="w-8 h-8 text-violet-400 mb-1.5" />
+            <span className="text-[11px] font-mono uppercase text-violet-300">{extLabel || 'FILE'}</span>
+          </div>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400">
             <Film className="w-8 h-8 text-rose-400 mb-1" />
@@ -129,8 +182,20 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           </span>
           {asset.kind !== 'IMAGE' && (
             <span className="px-2 py-0.5 rounded-full bg-slate-900/85 backdrop-blur-md text-[10px] font-mono text-slate-200 border border-slate-700/60 flex items-center gap-1">
-              {asset.kind === 'VIDEO' ? <Film className="w-2.5 h-2.5 text-rose-400" /> : <Music className="w-2.5 h-2.5 text-cyan-400" />}
-              {asset.durationMs ? formatDuration(asset.durationMs) : asset.kind}
+              {asset.kind === 'VIDEO' ? (
+                <Film className="w-2.5 h-2.5 text-rose-400" />
+              ) : asset.kind === 'AUDIO' ? (
+                <Music className="w-2.5 h-2.5 text-cyan-400" />
+              ) : asset.kind === 'TEXT' ? (
+                <FileCode className="w-2.5 h-2.5 text-emerald-400" />
+              ) : asset.kind === 'ARCHIVE' ? (
+                <FileArchive className="w-2.5 h-2.5 text-orange-400" />
+              ) : asset.kind === 'DOCUMENT' ? (
+                <FileText className="w-2.5 h-2.5 text-sky-400" />
+              ) : (
+                <FileIcon className="w-2.5 h-2.5 text-violet-400" />
+              )}
+              {asset.durationMs ? formatDuration(asset.durationMs) : extLabel || asset.kind}
             </span>
           )}
         </div>
@@ -222,7 +287,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           <span className="font-mono text-[10px] text-slate-400">
             {asset.width && asset.height
               ? `${asset.width}×${asset.height}`
-              : `${(asset.sizeBytes / 1024).toFixed(0)} KB`}
+              : formatBytes(asset.sizeBytes)}
           </span>
         </div>
       </div>

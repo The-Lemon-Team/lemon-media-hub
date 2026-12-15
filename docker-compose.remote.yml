@@ -40,6 +40,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_secret}@postgres:5432/${POSTGRES_DB:-lemon_media_db}?schema=public
       CORS_ORIGIN: "*"
       UPLOAD_DIR: /app/uploads
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-2147483648}
+      HUB_INSTANCE_ID: ${HUB_INSTANCE_ID:-lemon-media-hub-prod}
+      PUBLIC_LAN_URL: ${PUBLIC_LAN_URL:-http://192.168.1.100:3005}
+      PUBLIC_TAILSCALE_URL: ${PUBLIC_TAILSCALE_URL:-http://100.72.50.18:3005}
       FFMPEG_PATH: /usr/bin/ffmpeg
       FFPROBE_PATH: /usr/bin/ffprobe
       LEMON_AI_SERVICE_URL: ${REMOTE_AI_SERVICE_URL:-http://192.168.1.100:3006}

@@ -14,19 +14,34 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
+import * as path from 'path';
 import { AuthService } from '../auth/auth.service';
 import { MediaCallerContext } from '../auth/auth.types';
 import { MediaEventsService } from '../events/media-events.service';
 import { FoldersService } from '../folders/folders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProcessingQueueService } from '../processing/processing-queue.service';
+import {
+  buildZipBuffer,
+  computeFileSha256,
+  extractZipEntryBuffer,
+  inspectArchiveFile,
+  inspectPdfFile,
+  inspectTextFile,
+  readTextFileSnippet,
+} from '../storage/file-inspector.util';
 import { StorageService } from '../storage/storage.service';
 import { formatAssetRecord, pickMainVariantRoute } from './asset-formatter.util';
 import {
+  BulkDeleteAssetsDto,
+  BulkMoveAssetsDto,
   CreateSignedUrlDto,
+  CreateTextAssetDto,
+  DownloadZipDto,
   QueryAssetsDto,
   UpdateAssetAccessDto,
   UpdateAssetMetadataDto,
+  UpdateTextAssetDto,
 } from './assets.dto';
 
 export interface UploadMetadataInput {
@@ -141,6 +156,7 @@ export class AssetsService {
           { description: { contains: s, mode: 'insensitive' } },
           { prompt: { contains: s, mode: 'insensitive' } },
           { userPrompt: { contains: s, mode: 'insensitive' } },
+          { searchText: { contains: s, mode: 'insensitive' } },
           { tags: { has: s } },
         ],
       });
@@ -151,13 +167,15 @@ export class AssetsService {
 
     const offset = Number(dto?.offset) || 0;
     const limit = Math.min(Number(dto?.limit) || 50, 200);
+    const sortBy = dto?.sortBy || 'createdAt';
+    const sortDir = dto?.sortDir || 'desc';
 
     const [total, rows] = await Promise.all([
       this.prisma.mediaAsset.count({ where }),
       this.prisma.mediaAsset.findMany({
         where,
         include: this.defaultInclude(),
-        orderBy: { createdAt: 'desc' },
+        orderBy: { [sortBy]: sortDir },
         skip: offset,
         take: limit,
       }),
@@ -260,7 +278,9 @@ export class AssetsService {
       ? await this.storage.moveTempToOriginal(file.path, assetId, originalName)
       : await this.storage.saveBufferAsOriginal(file.buffer, assetId, originalName);
 
-    const folderPath = (input.folderPath || (kind === MediaKind.VIDEO ? 'videos' : kind === MediaKind.AUDIO ? 'audio' : 'covers'))
+    const checksumSha256 = await computeFileSha256(savedOriginal.absPath).catch(() => null);
+
+    const folderPath = (input.folderPath || this.storage.defaultFolderForKind(kind))
       .trim()
       .replace(/^\/|\/$/g, '');
     const folder = await this.foldersService.getFolderByPath(folderPath);
@@ -293,6 +313,8 @@ export class AssetsService {
     let height: number | null = null;
     let processingStatus: ProcessingStatus = ProcessingStatus.PENDING;
     let processedAt: Date | null = null;
+    let metadata: Record<string, any> | null = null;
+    let searchText: string | null = null;
     const extraVariants: Array<{
       variantType: VariantType;
       storageKey: string;
@@ -318,7 +340,78 @@ export class AssetsService {
       extraVariants.push(...imgResult.variants);
       processingStatus = ProcessingStatus.READY;
       processedAt = new Date();
+    } else if (kind === MediaKind.TEXT) {
+      try {
+        const textInfo = await inspectTextFile(savedOriginal.absPath, originalName);
+        metadata = {
+          lineCount: textInfo.lineCount,
+          wordCount: textInfo.wordCount,
+          charCount: textInfo.charCount,
+          language: textInfo.language,
+          encoding: textInfo.encoding,
+          truncated: textInfo.truncated,
+        };
+        searchText = textInfo.searchText;
+      } catch {
+        // Fallback: keep file stored without text index
+      }
+      processingStatus = ProcessingStatus.READY;
+      processedAt = new Date();
+    } else if (kind === MediaKind.ARCHIVE) {
+      try {
+        const archiveInfo = await inspectArchiveFile(savedOriginal.absPath, originalName);
+        metadata = {
+          archiveFormat: archiveInfo.format,
+          entryCount: archiveInfo.entryCount,
+          totalUncompressedBytes: archiveInfo.totalUncompressedBytes,
+          encrypted: archiveInfo.encrypted,
+          truncated: archiveInfo.truncated,
+          entries: archiveInfo.entries,
+        };
+        searchText = archiveInfo.entries
+          .slice(0, 200)
+          .map((e) => e.path)
+          .join('\n')
+          .slice(0, 16_000);
+      } catch {
+        metadata = { archiveFormat: 'unknown', entryCount: 0, entries: [] };
+      }
+      processingStatus = ProcessingStatus.READY;
+      processedAt = new Date();
     } else if (kind === MediaKind.DOCUMENT) {
+      const isPdf =
+        detectedMime === 'application/pdf' || originalName.toLowerCase().endsWith('.pdf');
+      if (isPdf) {
+        try {
+          const variantDir = await this.storage.ensureAssetVariantDir(assetId);
+          const previewPrefix = path.join(variantDir, `${assetId}-page1`);
+          const pdfInfo = await inspectPdfFile(savedOriginal.absPath, previewPrefix);
+          metadata = {
+            documentType: 'pdf',
+            pageCount: pdfInfo.pageCount,
+          };
+          if (pdfInfo.previewImagePath) {
+            const thumb = await this.storage.generateThumbnailFromImageFile(
+              pdfInfo.previewImagePath,
+              assetId,
+            );
+            if (thumb) extraVariants.push(thumb);
+            await fs.unlink(pdfInfo.previewImagePath).catch(() => {});
+          }
+        } catch {
+          metadata = { documentType: 'pdf' };
+        }
+      } else {
+        metadata = {
+          documentType: path.extname(originalName).replace(/^\./, '').toLowerCase() || 'document',
+        };
+      }
+      processingStatus = ProcessingStatus.READY;
+      processedAt = new Date();
+    } else if (kind === MediaKind.BINARY) {
+      metadata = {
+        extension: path.extname(originalName).replace(/^\./, '').toLowerCase() || null,
+      };
       processingStatus = ProcessingStatus.READY;
       processedAt = new Date();
     }
@@ -344,7 +437,10 @@ export class AssetsService {
         filename: originalName,
         originalFilename: originalName,
         mimeType: finalMime,
-        sizeBytes: finalSize,
+        sizeBytes: BigInt(finalSize),
+        checksumSha256,
+        metadata: metadata ?? Prisma.JsonNull,
+        searchText,
         width,
         height,
         aspectRatio: input.aspectRatio || '16:9',
@@ -368,7 +464,7 @@ export class AssetsService {
               variantType: VariantType.ORIGINAL,
               storageKey: savedOriginal.storageKey,
               mimeType: detectedMime,
-              sizeBytes: savedOriginal.sizeBytes,
+              sizeBytes: BigInt(savedOriginal.sizeBytes),
               width,
               height,
             },
@@ -376,7 +472,7 @@ export class AssetsService {
               variantType: v.variantType,
               storageKey: v.storageKey,
               mimeType: v.mimeType,
-              sizeBytes: v.sizeBytes,
+              sizeBytes: BigInt(v.sizeBytes),
               width: v.width,
               height: v.height,
             })),
@@ -588,7 +684,7 @@ export class AssetsService {
           update: {
             storageKey: v.storageKey,
             mimeType: v.mimeType,
-            sizeBytes: v.sizeBytes,
+            sizeBytes: BigInt(v.sizeBytes),
             width: v.width,
             height: v.height,
           },
@@ -597,7 +693,7 @@ export class AssetsService {
             variantType: v.variantType,
             storageKey: v.storageKey,
             mimeType: v.mimeType,
-            sizeBytes: v.sizeBytes,
+            sizeBytes: BigInt(v.sizeBytes),
             width: v.width,
             height: v.height,
           },
@@ -665,5 +761,284 @@ export class AssetsService {
     });
 
     return true;
+  }
+
+  async createTextAsset(caller: MediaCallerContext, dto: CreateTextAssetDto) {
+    let filename = dto.filename.trim().replace(/[\\/:*?"<>|]/g, '-');
+    if (!filename) {
+      throw new BadRequestException('Filename is required');
+    }
+    if (!path.extname(filename)) {
+      filename = `${filename}.md`;
+    }
+    const buf = Buffer.from(dto.content || '', 'utf-8');
+    const mimeType = this.storage.guessMimeType(filename, 'text/plain; charset=utf-8');
+    const syntheticFile = {
+      originalname: filename,
+      mimetype: mimeType,
+      buffer: buf,
+      size: buf.length,
+    } as Express.Multer.File;
+
+    return this.uploadFile(caller, syntheticFile, {
+      folderPath: dto.folderPath || 'notes',
+      title: dto.title || filename,
+      description: dto.description,
+      tags: dto.tags || [],
+      visibility: dto.visibility,
+      model: 'text-editor',
+    });
+  }
+
+  async getTextContent(caller: MediaCallerContext, id: string) {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { id },
+      include: { grants: true },
+    });
+    if (!asset) throw new NotFoundException(`Asset '${id}' not found`);
+    this.assertCallerRead(caller, asset);
+    if (asset.kind !== MediaKind.TEXT) {
+      throw new BadRequestException(`Asset '${id}' is not a text file (kind=${asset.kind})`);
+    }
+
+    const absPath = this.storage.resolveStoragePath(asset.storageKey);
+    const snippet = await readTextFileSnippet(absPath);
+    const meta = (asset.metadata as Record<string, any> | null) || {};
+    return {
+      assetId: asset.id,
+      filename: asset.filename,
+      mimeType: asset.mimeType,
+      language: meta.language || 'plaintext',
+      lineCount: meta.lineCount ?? snippet.content.split(/\r?\n/).length,
+      content: snippet.content,
+      truncated: snippet.truncated,
+      sizeBytes: snippet.totalBytes,
+      updatedAt: asset.updatedAt.toISOString(),
+    };
+  }
+
+  async updateTextContent(id: string, dto: UpdateTextAssetDto) {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { id },
+      include: this.defaultInclude(),
+    });
+    if (!asset) throw new NotFoundException(`Asset '${id}' not found`);
+    if (asset.kind !== MediaKind.TEXT) {
+      throw new BadRequestException(`Asset '${id}' is not a text file`);
+    }
+
+    const absPath = this.storage.resolveStoragePath(asset.storageKey);
+    const buf = Buffer.from(dto.content ?? '', 'utf-8');
+    await fs.writeFile(absPath, buf);
+
+    const checksumSha256 = await computeFileSha256(absPath).catch(() => null);
+    const textInfo = await inspectTextFile(absPath, asset.filename);
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.mediaVariant.updateMany({
+        where: { assetId: id, variantType: VariantType.ORIGINAL },
+        data: { sizeBytes: BigInt(buf.length) },
+      });
+
+      return tx.mediaAsset.update({
+        where: { id },
+        data: {
+          ...(dto.title !== undefined ? { title: dto.title } : {}),
+          sizeBytes: BigInt(buf.length),
+          checksumSha256,
+          metadata: {
+            lineCount: textInfo.lineCount,
+            wordCount: textInfo.wordCount,
+            charCount: textInfo.charCount,
+            language: textInfo.language,
+            encoding: textInfo.encoding,
+            truncated: textInfo.truncated,
+          },
+          searchText: textInfo.searchText,
+        },
+        include: this.defaultInclude(),
+      });
+    });
+
+    this.mediaEvents.emitAssetEvent('MEDIA_UPDATED', updated, this.formatAsset(updated, false));
+    return this.formatAsset(updated, true);
+  }
+
+  async getArchiveEntries(caller: MediaCallerContext, id: string) {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { id },
+      include: { grants: true },
+    });
+    if (!asset) throw new NotFoundException(`Asset '${id}' not found`);
+    this.assertCallerRead(caller, asset);
+    if (asset.kind !== MediaKind.ARCHIVE) {
+      throw new BadRequestException(`Asset '${id}' is not an archive`);
+    }
+
+    const meta = (asset.metadata as Record<string, any> | null) || null;
+    if (meta && Array.isArray(meta.entries) && meta.archiveFormat) {
+      return {
+        assetId: asset.id,
+        filename: asset.filename,
+        format: meta.archiveFormat,
+        entryCount: meta.entryCount ?? meta.entries.length,
+        totalUncompressedBytes: meta.totalUncompressedBytes ?? 0,
+        encrypted: Boolean(meta.encrypted),
+        truncated: Boolean(meta.truncated),
+        entries: meta.entries,
+      };
+    }
+
+    const absPath = this.storage.resolveStoragePath(asset.storageKey);
+    const inspected = await inspectArchiveFile(absPath, asset.filename);
+    await this.prisma.mediaAsset
+      .update({
+        where: { id },
+        data: {
+          metadata: {
+            archiveFormat: inspected.format,
+            entryCount: inspected.entryCount,
+            totalUncompressedBytes: inspected.totalUncompressedBytes,
+            encrypted: inspected.encrypted,
+            truncated: inspected.truncated,
+            entries: inspected.entries as any,
+          },
+        },
+      })
+      .catch(() => {});
+
+    return {
+      assetId: asset.id,
+      filename: asset.filename,
+      ...inspected,
+    };
+  }
+
+  async extractArchiveEntry(caller: MediaCallerContext, id: string, entryPath: string) {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { id },
+      include: { grants: true },
+    });
+    if (!asset) throw new NotFoundException(`Asset '${id}' not found`);
+    this.assertCallerRead(caller, asset);
+    if (asset.kind !== MediaKind.ARCHIVE) {
+      throw new BadRequestException(`Asset '${id}' is not an archive`);
+    }
+
+    const absPath = this.storage.resolveStoragePath(asset.storageKey);
+    try {
+      const extracted = await extractZipEntryBuffer(absPath, entryPath);
+      const mimeType = this.storage.guessMimeType(extracted.filename);
+      return { ...extracted, mimeType };
+    } catch (err: any) {
+      throw new BadRequestException(err.message || 'Failed to extract archive entry');
+    }
+  }
+
+  async bulkMoveAssets(dto: BulkMoveAssetsDto) {
+    if (!dto.assetIds.length) return { updatedCount: 0 };
+    const clean = dto.folderPath.trim().replace(/^\/|\/$/g, '');
+    const folder = await this.foldersService.getFolderByPath(clean);
+    const res = await this.prisma.mediaAsset.updateMany({
+      where: { id: { in: dto.assetIds } },
+      data: {
+        folderPath: clean,
+        folderId: folder?.id || null,
+      },
+    });
+    return { updatedCount: res.count, folderPath: clean };
+  }
+
+  async bulkDeleteAssets(dto: BulkDeleteAssetsDto) {
+    let deletedCount = 0;
+    for (const id of dto.assetIds) {
+      try {
+        await this.deleteAsset(id);
+        deletedCount++;
+      } catch {
+        // Skip missing IDs
+      }
+    }
+    return { deletedCount };
+  }
+
+  async buildZipForAssets(caller: MediaCallerContext, dto: DownloadZipDto) {
+    if (!dto.assetIds.length) {
+      throw new BadRequestException('assetIds must not be empty');
+    }
+    const assets = await this.prisma.mediaAsset.findMany({
+      where: { id: { in: dto.assetIds.slice(0, 100) } },
+      include: { grants: true },
+    });
+
+    const files: Array<{ name: string; data: Buffer }> = [];
+    let totalBytes = 0;
+    const maxZipInputBytes = 250 * 1024 * 1024;
+
+    for (const asset of assets) {
+      if (!this.canCallerReadAsset(caller, asset)) continue;
+      const absPath = this.storage.resolveStoragePath(asset.storageKey);
+      try {
+        const stat = await fs.stat(absPath);
+        if (totalBytes + stat.size > maxZipInputBytes) {
+          throw new BadRequestException('Selected files exceed 250 MB ZIP download limit');
+        }
+        const data = await fs.readFile(absPath);
+        totalBytes += data.length;
+        files.push({
+          name: asset.originalFilename || asset.filename,
+          data,
+        });
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+      }
+    }
+
+    if (files.length === 0) {
+      throw new NotFoundException('No accessible files found for ZIP archive');
+    }
+
+    const buffer = buildZipBuffer(files);
+    const archiveName = (dto.archiveName || `lemon-hub-${Date.now()}.zip`).replace(/[^a-zA-Z0-9._-]/g, '_');
+    return {
+      filename: archiveName.endsWith('.zip') ? archiveName : `${archiveName}.zip`,
+      buffer,
+    };
+  }
+
+  async getStorageStats() {
+    const [disk, groupedKind, groupedFolder, totalAgg] = await Promise.all([
+      this.storage.getDiskStats(),
+      this.prisma.mediaAsset.groupBy({
+        by: ['kind'],
+        _count: { _all: true },
+        _sum: { sizeBytes: true },
+      }),
+      this.prisma.mediaAsset.groupBy({
+        by: ['folderPath'],
+        _count: { _all: true },
+        _sum: { sizeBytes: true },
+      }),
+      this.prisma.mediaAsset.aggregate({
+        _count: { _all: true },
+        _sum: { sizeBytes: true },
+      }),
+    ]);
+
+    return {
+      totalAssets: totalAgg._count._all,
+      totalUsedBytes: Number(totalAgg._sum.sizeBytes || 0n),
+      disk,
+      byKind: groupedKind.map((g) => ({
+        kind: g.kind,
+        count: g._count._all,
+        bytes: Number(g._sum.sizeBytes || 0n),
+      })),
+      byFolder: groupedFolder.map((g) => ({
+        folderPath: g.folderPath,
+        count: g._count._all,
+        bytes: Number(g._sum.sizeBytes || 0n),
+      })),
+    };
   }
 }

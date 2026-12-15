@@ -4,7 +4,7 @@
  * across lemon-calendarium, lemon-seasons, smart-botanik, and lemon-ai-service.
  */
 
-export type MediaKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT';
+export type MediaKind = 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT' | 'TEXT' | 'ARCHIVE' | 'BINARY';
 export type MediaVisibility = 'PRIVATE' | 'SCOPED' | 'PUBLIC';
 export type ProcessingStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
 

@@ -47,21 +47,30 @@ export function pickThumbUrl(asset: any): string | null {
   return null;
 }
 
+function toSafeNumber(val: bigint | number | null | undefined): number {
+  if (val === null || val === undefined) return 0;
+  return typeof val === 'bigint' ? Number(val) : Number(val);
+}
+
 export function formatAssetRecord(asset: any, includeAdminDetails = false): Record<string, any> {
   const mainVariant = pickMainVariantRoute(asset);
+  const thumbUrl = pickThumbUrl(asset);
   const base: Record<string, any> = {
     id: asset.id,
     kind: asset.kind,
     title: asset.title,
     description: asset.description,
     url: `/api/media/${asset.id}/file/${mainVariant}`,
-    thumbnailUrl: pickThumbUrl(asset) || `/api/media/${asset.id}/file/${mainVariant}`,
+    downloadUrl: `/api/media/${asset.id}/file/original?download=1`,
+    thumbnailUrl: thumbUrl || (asset.kind === 'IMAGE' ? `/api/media/${asset.id}/file/${mainVariant}` : null),
     filename: asset.filename,
     originalFilename: asset.originalFilename,
     folderId: asset.folderId,
     folderPath: asset.folderPath,
     mimeType: asset.mimeType,
-    sizeBytes: asset.sizeBytes,
+    sizeBytes: toSafeNumber(asset.sizeBytes),
+    checksumSha256: asset.checksumSha256 ?? null,
+    metadata: asset.metadata ?? null,
     width: asset.width,
     height: asset.height,
     aspectRatio: asset.aspectRatio,
@@ -89,7 +98,7 @@ export function formatAssetRecord(asset: any, includeAdminDetails = false): Reco
       id: v.id,
       variantType: v.variantType,
       mimeType: v.mimeType,
-      sizeBytes: v.sizeBytes,
+      sizeBytes: toSafeNumber(v.sizeBytes),
       width: v.width,
       height: v.height,
       url: `/api/media/${asset.id}/file/${variantEnumToSlug(v.variantType)}`,

@@ -1,0 +1,20 @@
+{
+  "name": "Lemon Media Hub — Файловое хранилище",
+  "short_name": "Lemon Hub",
+  "description": "Универсальное файловое и медиа-хранилище LemonStack (LAN + Tailscale)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "categories": ["productivity", "utilities", "photo"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%230f172a%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-size=%2262%22>🍋</text></svg>",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

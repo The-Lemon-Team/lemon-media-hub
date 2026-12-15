@@ -1,6 +1,8 @@
 export interface AdminCallerContext {
   type: 'admin';
   username: string;
+  deviceId?: string;
+  deviceName?: string;
 }
 
 export interface ClientCallerContext {

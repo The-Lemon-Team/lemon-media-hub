@@ -1,4 +1,5 @@
 import {
+  ArchiveEntry,
   AssetLineage,
   CreateFolderDto,
   GenerateImageBatchDto,
@@ -7,6 +8,8 @@ import {
   MediaFolder,
   MediaKind,
   MediaVisibility,
+  PairCodeResponse,
+  PairedDevice,
   RemixImageDto,
   ServiceClient,
 } from './types';
@@ -242,4 +245,57 @@ export async function checkAiStatus(): Promise<{
   } catch {
     return { configured: false, textModels: [], imageModels: [] };
   }
+}
+
+export async function fetchTextContent(id: string): Promise<{
+  assetId: string;
+  filename: string;
+  mimeType: string;
+  language: string;
+  lineCount: number;
+  content: string;
+  truncated: boolean;
+  sizeBytes: number;
+}> {
+  return apiFetch(`${API_BASE}/assets/${id}/text`);
+}
+
+export async function updateTextContent(id: string, content: string): Promise<MediaAsset> {
+  return apiFetch<MediaAsset>(`${API_BASE}/assets/${id}/text`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+}
+
+export async function fetchArchiveEntries(id: string): Promise<{
+  assetId: string;
+  filename: string;
+  format: string;
+  entryCount: number;
+  totalUncompressedBytes: number;
+  encrypted: boolean;
+  truncated: boolean;
+  entries: ArchiveEntry[];
+}> {
+  return apiFetch(`${API_BASE}/assets/${id}/archive-entries`);
+}
+
+export async function fetchPairedDevices(): Promise<PairedDevice[]> {
+  return apiFetch<PairedDevice[]>(`${API_BASE}/auth/devices`);
+}
+
+export async function revokePairedDevice(id: string): Promise<{ success: boolean }> {
+  return apiFetch(`${API_BASE}/auth/devices/${id}`, { method: 'DELETE' });
+}
+
+export async function createPairCode(opts?: {
+  lanUrl?: string;
+  tailscaleUrl?: string;
+}): Promise<PairCodeResponse> {
+  return apiFetch<PairCodeResponse>(`${API_BASE}/auth/pair-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(opts || {}),
+  });
 }

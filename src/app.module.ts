@@ -10,6 +10,7 @@ import { HealthController } from './health/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProcessingModule } from './processing/processing.module';
 import { StorageModule } from './storage/storage.module';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { StorageModule } from './storage/storage.module';
     FoldersModule,
     ClientsModule,
     AssetsModule,
+    UploadsModule,
     AiBridgeModule,
   ],
   controllers: [HealthController],
