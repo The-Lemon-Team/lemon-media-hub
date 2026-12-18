@@ -1,0 +1,100 @@
+{
+  "$schema": "https://raw.githubusercontent.com/The-Lemon-Team/lemon-projectarium/master/schemas/projectarium.schema.json",
+  "projectId": "stand-lemon-media-hub-mwntkbm9",
+  "projectName": "Lemon Media Hub",
+  "projectSlug": "lemon-media-hub",
+  "neuronWorkspace": "workspace.lemon-media-hub",
+  "projectToken": "proj_lemon-media-hub_45hk4s",
+  "ports": {
+    "web": 3005,
+    "api": 3005,
+    "db": 5440
+  },
+  "environment": "production",
+  "networkMode": "lan",
+  "cluster": {
+    "projectariumUrl": "http://192.168.1.100:3200",
+    "projectariumCockpit": "http://192.168.1.100:4205",
+    "registerEndpoint": "http://192.168.1.100:3200/api/projectarium/register",
+    "poolEndpoint": "http://192.168.1.100:3200/api/projectarium/pool",
+    "portShieldStatus": "PROTECTED",
+    "collisionFreeVerified": true
+  },
+  "environments": {
+    "local": {
+      "host": "localhost",
+      "web": "http://localhost:3005/admin/",
+      "api": "http://localhost:3005",
+      "health": "http://localhost:3005/api/health",
+      "db": "postgresql://localhost:5440/lemon_media_hub"
+    },
+    "lan": {
+      "host": "192.168.1.100",
+      "web": "http://192.168.1.100:3005/admin/",
+      "api": "http://192.168.1.100:3005",
+      "health": "http://192.168.1.100:3005/api/health",
+      "db": "postgresql://192.168.1.100:5440/lemon_media_hub"
+    },
+    "tailscale": {
+      "host": "100.72.50.18",
+      "web": "http://100.72.50.18:3005/admin/",
+      "api": "http://100.72.50.18:3005",
+      "health": "http://100.72.50.18:3005/api/health",
+      "db": "postgresql://100.72.50.18:5440/lemon_media_hub"
+    }
+  },
+  "apps": [
+    {
+      "id": "app-lemon-media-hub-mwntkbm9",
+      "appName": "Lemon Media Hub API",
+      "port": 3005,
+      "healthUrl": "http://100.72.50.18:3005/api/health",
+      "devUrl": "http://localhost:3005/api",
+      "framework": "NestJS + Prisma + PostgreSQL 16",
+      "role": "api",
+      "status": "ONLINE",
+      "description": "Central media upload, storage, processing and admin UI proxy"
+    },
+    {
+      "id": "app-lemon-media-hub-mxt68t3e",
+      "appName": "Lemon Media Hub Web UI",
+      "port": 3005,
+      "healthUrl": "http://100.72.50.18:3005/admin/",
+      "devUrl": "http://localhost:5173/admin/",
+      "framework": "React 18 + Vite + Tailwind CSS",
+      "role": "web",
+      "status": "ONLINE",
+      "description": "Studio & DAM Admin Web UI served at /admin/"
+    },
+    {
+      "id": "app-lemon-media-hub-mwntkbu2",
+      "appName": "Lemon Media Hub DB",
+      "port": 5440,
+      "healthUrl": "postgresql://100.72.50.18:5440/lemon_media_hub",
+      "devUrl": "postgresql://localhost:5440/lemon_media_hub",
+      "framework": "PostgreSQL 16",
+      "role": "db",
+      "status": "ONLINE",
+      "description": "Media asset metadata and storage index database"
+    }
+  ],
+  "start": {
+    "db": "docker compose up -d postgres",
+    "api": "pnpm run start:dev",
+    "admin": "pnpm run admin:dev"
+  },
+  "context": {
+    "domain": "Central Media Upload, Storage & Asset Proxy",
+    "stack": [
+      "NestJS",
+      "React 18",
+      "Vite",
+      "Tailwind CSS",
+      "Prisma",
+      "PostgreSQL 16",
+      "Docker"
+    ],
+    "description": "Centralized media storage and processing service shared across LemonStack apps."
+  },
+  "registeredAt": "2026-12-11T00:00:00.000Z"
+}
